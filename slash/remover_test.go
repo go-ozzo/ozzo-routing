@@ -50,10 +50,11 @@ func TestRemover(t *testing.T) {
 	assert.Equal(t, "/users", res.Header().Get("Location"))
 }
 
-// TestRemoverTargets checks that the Location is always a path on the same host.
-// A value starting with "//" is a network-path reference: http.Redirect writes it to
-// Location unchanged, and browsers resolve it against another host. Browsers also read
-// "/\" as "//" (GHSA-qwv5-gg8q-448h).
+// TestRemoverTargets checks that the Location is always a path on the same host and carries
+// no raw control characters. A value starting with "//" is a network-path reference:
+// http.Redirect writes it to Location unchanged, and browsers resolve it against another host.
+// Browsers also read "/\" as "//" and drop tab and newline characters before parsing
+// (GHSA-qwv5-gg8q-448h).
 func TestRemoverTargets(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -74,6 +75,13 @@ func TestRemoverTargets(t *testing.T) {
 		{"backslash after slash", "GET", `/\attacker.example/`, http.StatusMovedPermanently, "/attacker.example"},
 		{"two backslashes after slash", "GET", `/\\attacker.example/`, http.StatusMovedPermanently, "/attacker.example"},
 		{"slash backslash after slash", "GET", `//\attacker.example/`, http.StatusMovedPermanently, "/attacker.example"},
+		{"tab before slash", "GET", "/\t/attacker.example/", http.StatusMovedPermanently, "/%09/attacker.example"},
+		{"tab before backslash", "GET", "/\t\\attacker.example/", http.StatusMovedPermanently, "/%09%5Cattacker.example"},
+		{"repeated tabs", "GET", "/\t\t/attacker.example/", http.StatusMovedPermanently, "/%09%09/attacker.example"},
+		{"newline before slash", "GET", "/\n/attacker.example/", http.StatusMovedPermanently, "/%0A/attacker.example"},
+		{"carriage return before slash", "GET", "/\r/attacker.example/", http.StatusMovedPermanently, "/%0D/attacker.example"},
+		{"space and non-ASCII", "GET", "/a b/café/", http.StatusMovedPermanently, "/a%20b/caf%C3%A9"},
+		{"query delimiter in path", "GET", "/a?b/", http.StatusMovedPermanently, "/a%3Fb"},
 		{"double leading slash POST", "POST", "//attacker.example/", http.StatusTemporaryRedirect, "/attacker.example"},
 		{"POST", "POST", "/users/", http.StatusTemporaryRedirect, "/users"},
 	}
@@ -87,13 +95,19 @@ func TestRemoverTargets(t *testing.T) {
 			err := h(c)
 			assert.Nil(t, err)
 			assert.Equal(t, tt.code, res.Code)
-			assert.Equal(t, tt.loc, res.Header().Get("Location"))
+			loc := res.Header().Get("Location")
+			assert.Equal(t, tt.loc, loc)
+			for i := 0; i < len(loc); i++ {
+				if loc[i] < 0x20 || loc[i] == 0x7f {
+					t.Fatalf("Location %q contains a raw control character at %d", loc, i)
+				}
+			}
 		})
 	}
 }
 
-// TestRemoverEncodedPath runs the handler behind a real server, which decodes %2f and %5c
-// in the request path before the handler sees it.
+// TestRemoverEncodedPath runs the handler behind a real server, which decodes %2f, %5c and
+// %09 in the request path before the handler sees it.
 func TestRemoverEncodedPath(t *testing.T) {
 	r := routing.New()
 	r.Use(Remover(http.StatusMovedPermanently))
@@ -110,6 +124,9 @@ func TestRemoverEncodedPath(t *testing.T) {
 		{"//attacker.example/", "/attacker.example"},
 		{"/%5cattacker.example/", "/attacker.example"},
 		{"/%2f%2fattacker.example/", "/attacker.example"},
+		{"/%09/attacker.example/", "/%09/attacker.example"},
+		{"/%09%5cattacker.example/", "/%09%5Cattacker.example"},
+		{"/%09%09/attacker.example/", "/%09%09/attacker.example"},
 		{"/users/", "/users"},
 	}
 	for _, tt := range tests {

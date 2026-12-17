@@ -7,6 +7,7 @@ package slash
 
 import (
 	"net/http"
+	"net/url"
 	"path"
 	"strings"
 
@@ -30,6 +31,7 @@ import (
 //
 // The redirect target is cleaned the way http.Redirect cleans a path and always stays on the same host:
 // leading slashes and backslashes collapse to one, so "//example.com/" redirects to "/example.com".
+// It is sent as an escaped path, so spaces and control characters are percent-encoded in the Location header.
 //
 // Note that Remover relies on HTTP redirection to remove the trailing slashes.
 // If you do not want redirection, please set `Router.IgnoreTrailingSlash` to be true without using Remover.
@@ -47,10 +49,12 @@ func Remover(status int) routing.Handler {
 	}
 }
 
-// redirectTarget returns the request path without its trailing slashes as a path on the same
-// host. http.Redirect leaves a value that starts with "//" in Location unchanged, and browsers
-// resolve "//host" — and "/\host", as browsers treat "\" as "/" in http(s) URLs — as a
-// reference to another host (GHSA-qwv5-gg8q-448h).
+// redirectTarget returns the request path without its trailing slashes as an escaped path on
+// the same host. http.Redirect leaves a value that starts with "//" in Location unchanged, and
+// browsers resolve "//host" — and "/\host", as browsers treat "\" as "/" in http(s) URLs — as
+// a reference to another host (GHSA-qwv5-gg8q-448h). Browsers also drop tab and newline
+// characters before parsing, so the result is percent-encoded and leaves as "/%09/host" rather
+// than as a raw tab that would turn into "//host".
 func redirectTarget(p string) string {
 	p = strings.TrimRight(p, "/")
 	if p == "" {
@@ -63,5 +67,5 @@ func redirectTarget(p string) string {
 	if len(p) > 1 && (p[1] == '/' || p[1] == '\\') {
 		p = "/" + strings.TrimLeft(p[1:], `/\`)
 	}
-	return p
+	return (&url.URL{Path: p}).EscapedPath()
 }
