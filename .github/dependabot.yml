@@ -10,5 +10,6 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+    labels: ["type: dependencies"]
     commit-message:
       prefix: ci
