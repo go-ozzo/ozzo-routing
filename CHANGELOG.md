@@ -7,6 +7,15 @@ Releases before v2.4.1 are described on the [GitHub releases page](https://githu
 
 ## [Unreleased]
 
+### Security
+
+- `slash.Remover` no longer redirects the browser to another host. A request path that decoded to `//host` (for
+  example `/%2fhost/`) or `/\host` (`/%5chost/`) was passed to `http.Redirect` as is, and the browser read the
+  `Location: //host` header as a network-path reference to the attacker's host. Leading slashes and backslashes
+  now collapse to one, so such a request is redirected to `/host`. The redirect status is per request as well:
+  a non-GET request no longer switches the status of later GET requests from the configured one to 307.
+  ([GHSA-qwv5-gg8q-448h](https://github.com/go-ozzo/ozzo-routing/security/advisories/GHSA-qwv5-gg8q-448h))
+
 ## [2.5.0] - 2026-10-27
 
 ### BREAKING

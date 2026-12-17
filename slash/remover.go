@@ -7,6 +7,7 @@ package slash
 
 import (
 	"net/http"
+	"path"
 	"strings"
 
 	"github.com/go-ozzo/ozzo-routing/v2"
@@ -27,17 +28,40 @@ import (
 //	r := routing.New()
 //	r.Use(slash.Remover(http.StatusMovedPermanently))
 //
+// The redirect target is cleaned the way http.Redirect cleans a path and always stays on the same host:
+// leading slashes and backslashes collapse to one, so "//example.com/" redirects to "/example.com".
+//
 // Note that Remover relies on HTTP redirection to remove the trailing slashes.
 // If you do not want redirection, please set `Router.IgnoreTrailingSlash` to be true without using Remover.
 func Remover(status int) routing.Handler {
 	return func(c *routing.Context) error {
-		if c.Request.URL.Path != "/" && strings.HasSuffix(c.Request.URL.Path, "/") {
+		if p := c.Request.URL.Path; p != "/" && strings.HasSuffix(p, "/") {
+			code := status
 			if c.Request.Method != "GET" {
-				status = http.StatusTemporaryRedirect
+				code = http.StatusTemporaryRedirect
 			}
-			http.Redirect(c.Response, c.Request, strings.TrimRight(c.Request.URL.Path, "/"), status)
+			http.Redirect(c.Response, c.Request, redirectTarget(p), code)
 			c.Abort()
 		}
 		return nil
 	}
+}
+
+// redirectTarget returns the request path without its trailing slashes as a path on the same
+// host. http.Redirect leaves a value that starts with "//" in Location unchanged, and browsers
+// resolve "//host" — and "/\host", as browsers treat "\" as "/" in http(s) URLs — as a
+// reference to another host (GHSA-qwv5-gg8q-448h).
+func redirectTarget(p string) string {
+	p = strings.TrimRight(p, "/")
+	if p == "" {
+		return "/"
+	}
+	p = path.Clean(p)
+	if !strings.HasPrefix(p, "/") {
+		p = "/" + p
+	}
+	if len(p) > 1 && (p[1] == '/' || p[1] == '\\') {
+		p = "/" + strings.TrimLeft(p[1:], `/\`)
+	}
+	return p
 }
