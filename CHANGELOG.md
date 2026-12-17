@@ -7,6 +7,19 @@ Releases before v2.4.1 are described on the [GitHub releases page](https://githu
 
 ## [Unreleased]
 
+## [2.5.1] - 2026-12-17
+
+### Security
+
+- `slash.Remover` no longer redirects the browser to another host. A request path that decoded to `//host` (for
+  example `/%2fhost/`) or `/\host` (`/%5chost/`) was passed to `http.Redirect` as is, and the browser read the
+  `Location: //host` header as a network-path reference to the attacker's host; a tab before the second slash
+  (`/%09/host/`), which browsers drop, did the same. Leading slashes and backslashes now collapse to one and the
+  target is sent as an escaped path, so `//host` is redirected to `/host` and `%09` stays `%09`. The redirect
+  status is per request as well: a non-GET request no longer switches the status of later GET requests from the
+  configured one to 307.
+  ([GHSA-qwv5-gg8q-448h](https://github.com/go-ozzo/ozzo-routing/security/advisories/GHSA-qwv5-gg8q-448h))
+
 ## [2.5.0] - 2026-10-27
 
 ### BREAKING
@@ -73,6 +86,7 @@ Releases before v2.4.1 are described on the [GitHub releases page](https://githu
 - `file.Server` serves `IndexFile` for directory requests on Windows, where it answered 404 because the index path
   was joined with backslashes.
 
-[Unreleased]: https://github.com/go-ozzo/ozzo-routing/compare/v2.5.0...HEAD
+[Unreleased]: https://github.com/go-ozzo/ozzo-routing/compare/v2.5.1...HEAD
+[2.5.1]: https://github.com/go-ozzo/ozzo-routing/compare/v2.5.0...v2.5.1
 [2.5.0]: https://github.com/go-ozzo/ozzo-routing/compare/v2.4.1...v2.5.0
 [2.4.1]: https://github.com/go-ozzo/ozzo-routing/compare/v2.4.0...v2.4.1
