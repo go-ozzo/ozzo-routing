@@ -7,6 +7,8 @@ Releases before v2.4.1 are described on the [GitHub releases page](https://githu
 
 ## [Unreleased]
 
+## [2.5.1] - 2026-12-17
+
 ### Security
 
 - `slash.Remover` no longer redirects the browser to another host. A request path that decoded to `//host` (for
@@ -82,6 +84,7 @@ Releases before v2.4.1 are described on the [GitHub releases page](https://githu
 - `file.Server` serves `IndexFile` for directory requests on Windows, where it answered 404 because the index path
   was joined with backslashes.
 
-[Unreleased]: https://github.com/go-ozzo/ozzo-routing/compare/v2.5.0...HEAD
+[Unreleased]: https://github.com/go-ozzo/ozzo-routing/compare/v2.5.1...HEAD
+[2.5.1]: https://github.com/go-ozzo/ozzo-routing/compare/v2.5.0...v2.5.1
 [2.5.0]: https://github.com/go-ozzo/ozzo-routing/compare/v2.4.1...v2.5.0
 [2.4.1]: https://github.com/go-ozzo/ozzo-routing/compare/v2.4.0...v2.4.1
