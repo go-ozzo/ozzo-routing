@@ -5,6 +5,8 @@
 package auth
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
 	"encoding/base64"
 	"net/http"
 	"net/http/httptest"
@@ -69,9 +71,26 @@ func unsignedToken(header, claims, signature string) string {
 	return enc.EncodeToString([]byte(header)) + "." + enc.EncodeToString([]byte(claims)) + "." + signature
 }
 
+// signHMAC signs a raw signing input (base64url header + "." + base64url claims) with
+// HMAC-SHA256, so a test can build a token whose segments contain characters the
+// base64 decoder ignores, such as CR and LF.
+func signHMAC(secret, signingInput string) string {
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte(signingInput))
+	return signingInput + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+}
+
+// insertMiddle inserts s in the middle of seg.
+func insertMiddle(seg, s string) string {
+	mid := len(seg) / 2
+	return seg[:mid] + s + seg[mid:]
+}
+
 // TestJWTValidation pins which tokens auth.JWT accepts. These are the rules of the
 // golang-jwt v3 era (exp, nbf and iat are all checked; the signing method is pinned),
-// and they must hold whichever JWT library the handler uses.
+// and they must hold whichever JWT library the handler uses. jwt/v5 v5.4.0 tightened
+// two of them deliberately: exp=0 is expired (RFC 7519 NumericDate 0 is 1970-01-01),
+// not unset, and a segment with CR or LF is rejected as malformed.
 func TestJWTValidation(t *testing.T) {
 	const secret = "secret-key"
 	now := time.Now().Unix()
@@ -84,6 +103,8 @@ func TestJWTValidation(t *testing.T) {
 	}
 	valid := sign(jwt.MapClaims{"id": "100"}, secret)
 	dot := strings.LastIndex(valid, ".")
+	first := strings.Index(valid, ".")
+	headerSeg, claimsSeg := valid[:first], valid[first+1:dot]
 
 	tests := []struct {
 		id    string
@@ -94,7 +115,7 @@ func TestJWTValidation(t *testing.T) {
 		{"exp in the future", sign(jwt.MapClaims{"exp": now + 3600}, secret), true},
 		{"exp in the past", sign(jwt.MapClaims{"exp": now - 3600}, secret), false},
 		{"exp not a number", sign(jwt.MapClaims{"exp": "tomorrow"}, secret), false},
-		{"exp zero means unset", sign(jwt.MapClaims{"exp": 0}, secret), true},
+		{"exp zero is expired", sign(jwt.MapClaims{"exp": 0}, secret), false},
 		{"nbf in the past", sign(jwt.MapClaims{"nbf": now - 3600}, secret), true},
 		{"nbf in the future", sign(jwt.MapClaims{"nbf": now + 3600}, secret), false},
 		{"iat in the past", sign(jwt.MapClaims{"iat": now - 3600}, secret), true},
@@ -104,6 +125,9 @@ func TestJWTValidation(t *testing.T) {
 		{"alg none", unsignedToken(`{"alg":"none","typ":"JWT"}`, `{"id":"100"}`, ""), false},
 		{"tampered claims", unsignedToken(`{"alg":"HS256","typ":"JWT"}`, `{"id":"1"}`, valid[dot+1:]), false},
 		{"signature cut", valid[:dot+1], false},
+		{"line feed in header segment", signHMAC(secret, insertMiddle(headerSeg, "\n")+"."+claimsSeg), false},
+		{"carriage return in claims segment", signHMAC(secret, headerSeg+"."+insertMiddle(claimsSeg, "\r")), false},
+		{"line feed in signature segment", valid + "\n", false},
 		{"garbage segments", "a.b.c", false},
 		{"two segments", "a.b", false},
 		{"empty", "", false},
