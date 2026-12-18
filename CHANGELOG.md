@@ -7,6 +7,16 @@ Releases before v2.4.1 are described on the [GitHub releases page](https://githu
 
 ## [Unreleased]
 
+### Changed
+
+- deps: github.com/golang-jwt/jwt/v5 v5.3.1 → v5.4.0. The new version validates more strictly: tokens with CR or LF
+  in a header, claims or signature segment are rejected as malformed, and `exp: 0` is treated as expired (a
+  NumericDate of 0 is 1970-01-01), not as a missing claim, so a token carrying `exp: 0` now gets 401. The expired
+  token error now says how long ago the token expired (`token is expired by 1h0m0s`), which appears in the 401
+  message. `MapClaims.GetAudience` now returns `jwt.ErrInvalidType` for an invalid `aud` type instead of ignoring
+  it; that is an upstream accessor change, and `auth.JWT`, which performs no audience validation, still accepts
+  such a token.
+
 ## [2.6.0] - 2026-12-18
 
 ### Added
