@@ -268,6 +268,9 @@ Using `Context.Get()` and `Context.Set()`, handlers can share data between each 
 handler can store the authenticated user identity by calling `Context.Set()`, and other handlers can retrieve back
 the identity information by calling `Context.Get()`.
 
+`Context.ResponseStarted()` reports whether a final response has started: its header or body was written, it was
+flushed, or the connection was hijacked. Informational responses (100-199 other than 101) do not count.
+
 
 ### Reading Request Data
 
@@ -320,7 +323,9 @@ a panic. Both should be handled properly to ensure best user experience. It is r
 the `fault.Recover` handler or a similar error handler to handle these errors.
 
 If an error is not handled by any handler, the router will handle it by calling its `handleError()` method which
-simply sets an appropriate HTTP status code and writes the error message to the response.
+simply sets an appropriate HTTP status code and writes the error message to the response. When the response has
+already started, neither `handleError()` nor the `fault` handlers write another status or an error body; the `fault`
+handlers still log the error and skip the error converter.
 
 When an incoming request has no matching route, the router will call the handlers registered via the `Router.NotFound()`
 method. All the handlers registered via `Router.Use()` will also be called in advance. By default, the following two

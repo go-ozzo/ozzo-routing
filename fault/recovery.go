@@ -42,13 +42,7 @@ func Recovery(logf LogFunc, errorf ...ConvertErrorFunc) routing.Handler {
 	handlePanic := PanicHandler(logf)
 	return func(c *routing.Context) error {
 		if err := handlePanic(c); err != nil {
-			if logf != nil {
-				logf("%v", err)
-			}
-			if len(errorf) > 0 {
-				err = errorf[0](c, err)
-			}
-			writeError(c, err)
+			handleError(c, logf, errorf, err)
 			c.Abort()
 		}
 		return nil

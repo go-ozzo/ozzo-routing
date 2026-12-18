@@ -64,6 +64,7 @@ func New() *Router {
 		return &Context{
 			pvalues: make([]string, r.maxParams),
 			router:  r,
+			tracker: &responseTracker{},
 		}
 	}
 	return r
@@ -124,7 +125,12 @@ func (r *Router) Find(method, path string) (handlers []Handler, params map[strin
 }
 
 // handleError is the error handler for handling any unhandled errors.
+// When the response has already started there is no valid alternative status or
+// body to send, so the error is left unrendered.
 func (r *Router) handleError(c *Context, err error) {
+	if c.ResponseStarted() {
+		return
+	}
 	if httpError, ok := err.(HTTPError); ok {
 		http.Error(c.Response, httpError.Error(), httpError.StatusCode())
 	} else {
