@@ -40,13 +40,16 @@ claims := c.Get("JWT").(*jwt.Token).Claims.(jwt.MapClaims)
 
 ### Behaviour
 
-- The rules are the same: only the configured signing method is accepted, and `exp`, `nbf` and `iat` are checked
-  (a token issued in the future is rejected); `exp: 0` still means "not set". Failed authentication still answers
-  401 with `WWW-Authenticate`.
+- In v2.5.0 the rules were the same: only the configured signing method was accepted, and `exp`, `nbf` and `iat`
+  were checked (a token issued in the future was rejected); `exp: 0` meant "not set". Failed authentication still
+  answers 401 with `WWW-Authenticate`.
 - jwt/v5 is stricter at the edges, for correctly signed tokens only:
   - a token is rejected from the start of its `exp` second; v3 accepted it until the end of that second;
   - a non-zero `exp` between -1 and 1 (`0.5`) is an expiry time, not "not set" as in v3;
   - a claims segment with data after the JSON object is rejected.
+- Since v2.6.1 (jwt/v5 v5.4.0) two more edge rules apply: `exp: 0` is an expiry time, not "not set" (RFC 7519
+  NumericDate 0 is 1970-01-01, so the token is expired), and a header, claims or signature segment with CR or LF
+  is rejected as malformed.
 - **Clock skew.** v3 let you allow skew by replacing the global `jwt.TimeFunc`. jwt/v5 has no such global, and a
   `jwt.TimeFunc` set through a leftover v3 import is silently ignored. Use the new `JWTOptions.Leeway` instead:
 
@@ -56,8 +59,9 @@ claims := c.Get("JWT").(*jwt.Token).Claims.(jwt.MapClaims)
 
   The same applies to `jwt.RegisterSigningMethod` on v3: register custom methods with jwt/v5.
 - The 401 message comes from jwt/v5 and is worded differently, for example `token has invalid claims: token is
-  expired` instead of `Token is expired`, and `token signature is invalid: signature is invalid` instead of
-  `signature is invalid`. Do not match on these texts.
+  expired` instead of `Token is expired` (since v2.6.1 the expired error adds how long ago: `token is expired by
+  1h0m0s`), and `token signature is invalid: signature is invalid` instead of `signature is invalid`. Do not match
+  on these texts.
 - jwt/v5 API changes that matter only if you use them directly: `Token.Signature` is `[]byte` (was the encoded
   string), `StandardClaims` is gone (use `RegisteredClaims`), claims validate through `jwt.Validator` instead of a
   `Valid()` method. See the [jwt/v5 migration guide](https://github.com/golang-jwt/jwt/blob/main/MIGRATION_GUIDE.md).
