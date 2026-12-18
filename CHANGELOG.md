@@ -7,6 +7,8 @@ Releases before v2.4.1 are described on the [GitHub releases page](https://githu
 
 ## [Unreleased]
 
+## [2.6.1] - 2026-12-18
+
 ### Changed
 
 - deps: github.com/golang-jwt/jwt/v5 v5.3.1 → v5.4.0. The new version validates more strictly: tokens with CR or LF
@@ -123,7 +125,8 @@ Releases before v2.4.1 are described on the [GitHub releases page](https://githu
 - `file.Server` serves `IndexFile` for directory requests on Windows, where it answered 404 because the index path
   was joined with backslashes.
 
-[Unreleased]: https://github.com/go-ozzo/ozzo-routing/compare/v2.6.0...HEAD
+[Unreleased]: https://github.com/go-ozzo/ozzo-routing/compare/v2.6.1...HEAD
+[2.6.1]: https://github.com/go-ozzo/ozzo-routing/compare/v2.6.0...v2.6.1
 [2.6.0]: https://github.com/go-ozzo/ozzo-routing/compare/v2.5.1...v2.6.0
 [2.5.1]: https://github.com/go-ozzo/ozzo-routing/compare/v2.5.0...v2.5.1
 [2.5.0]: https://github.com/go-ozzo/ozzo-routing/compare/v2.4.1...v2.5.0
