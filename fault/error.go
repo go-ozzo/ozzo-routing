@@ -37,25 +37,40 @@ func ErrorHandler(logf LogFunc, errorf ...ConvertErrorFunc) routing.Handler {
 			return nil
 		}
 
-		if logf != nil {
-			logf("%v", err)
-		}
-
-		if len(errorf) > 0 {
-			err = errorf[0](c, err)
-		}
-
-		writeError(c, err)
+		handleError(c, logf, errorf, err)
 		c.Abort()
 
 		return nil
 	}
 }
 
+// handleError logs err and renders it on the response. If the response has
+// already started, the error is only logged: a new status or an error body
+// would make net/http log a superfluous WriteHeader call and would append error
+// text to a response that is already on the wire. The converter is skipped in
+// that case too, because rendering an alternative response is no longer
+// possible and the converter may write to the response itself.
+func handleError(c *routing.Context, logf LogFunc, errorf []ConvertErrorFunc, err error) {
+	if logf != nil {
+		logf("%v", err)
+	}
+	if c.ResponseStarted() {
+		return
+	}
+	if len(errorf) > 0 {
+		err = errorf[0](c, err)
+	}
+	writeError(c, err)
+}
+
 // writeError writes the error to the response.
 // If the error implements HTTPError, it will set the HTTP status as the result of the StatusCode() call of the error.
 // Otherwise, the HTTP status will be set as http.StatusInternalServerError.
+// Nothing is written when the response has already started.
 func writeError(c *routing.Context, err error) {
+	if c.ResponseStarted() {
+		return
+	}
 	if httpError, ok := err.(routing.HTTPError); ok {
 		c.Response.WriteHeader(httpError.StatusCode())
 	} else {

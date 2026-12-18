@@ -100,6 +100,12 @@ func (r *LogResponseWriter) WriteHeader(status int) {
 	r.ResponseWriter.WriteHeader(status)
 }
 
+// Unwrap returns the wrapped ResponseWriter so http.ResponseController and
+// middleware that look for optional interfaces can reach it.
+func (r *LogResponseWriter) Unwrap() http.ResponseWriter {
+	return r.ResponseWriter
+}
+
 // GetClientIP returns the client IP address from the given HTTP request.
 func GetClientIP(req *http.Request) string {
 	ip := req.Header.Get("X-Real-IP")

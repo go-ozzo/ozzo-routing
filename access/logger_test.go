@@ -56,6 +56,12 @@ func TestLogResponseWriter(t *testing.T) {
 	assert.Equal(t, "test", res.Body.String())
 }
 
+func TestLogResponseWriterUnwrap(t *testing.T) {
+	res := httptest.NewRecorder()
+	w := &LogResponseWriter{ResponseWriter: res}
+	assert.Same(t, res, w.Unwrap())
+}
+
 func TestGetClientIP(t *testing.T) {
 	req, _ := http.NewRequest("GET", "/users/", nil)
 	req.Header.Set("X-Real-IP", "192.168.100.1")

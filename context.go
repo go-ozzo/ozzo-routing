@@ -19,6 +19,7 @@ type Context struct {
 	index    int                    // the index of the currently executing handler in handlers
 	handlers []Handler              // the handlers associated with the current route
 	writer   DataWriter
+	tracker  *responseTracker // shared state behind Response and ResponseStarted
 }
 
 // NewContext creates a new Context object with the given response, request, and the handlers.
@@ -187,13 +188,43 @@ func (c *Context) SetDataWriter(writer DataWriter) {
 	writer.SetHeader(c.Response)
 }
 
+// ResponseStarted reports whether a final response has started, the response
+// has been flushed, or the connection has been successfully hijacked.
+// Informational responses (100-199 except 101) do not mark it as started.
+// Once ResponseStarted returns true, error middleware must not write an
+// alternative status or append an error body.
+//
+// The state follows the ResponseWriter supplied to NewContext or ServeHTTP and
+// wrappers that delegate to it. Writes made only through an unrelated writer
+// assigned to Response cannot be observed.
+//
+// Response is a wrapper around that writer that tracks the state. It preserves
+// the writer's optional interfaces, but its dynamic type is private, so a
+// concrete-type assertion on Response no longer succeeds.
+func (c *Context) ResponseStarted() bool {
+	return c.tracker != nil && c.tracker.started
+}
+
 // init sets the request and response of the context and resets all other properties.
 func (c *Context) init(response http.ResponseWriter, request *http.Request) {
-	c.Response = response
 	c.Request = request
 	c.data = nil
 	c.index = -1
 	c.writer = DefaultDataWriter
+	if response == nil {
+		c.Response = nil
+		if c.tracker != nil {
+			c.tracker.ResponseWriter = nil
+			c.tracker.started = false
+		}
+		return
+	}
+	if c.tracker == nil {
+		c.tracker = &responseTracker{}
+	}
+	c.tracker.ResponseWriter = response
+	c.tracker.started = false
+	c.Response = newResponseWriter(c.tracker)
 }
 
 func getContentType(req *http.Request) string {

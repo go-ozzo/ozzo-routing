@@ -7,6 +7,31 @@ Releases before v2.4.1 are described on the [GitHub releases page](https://githu
 
 ## [Unreleased]
 
+### Added
+
+- `Context.ResponseStarted()` reports whether a final response has started, the response has been flushed, or the
+  connection has been hijacked. Informational responses (100-199 other than 101) do not count. Error middleware can
+  use it to avoid writing a second status or an error body after the response is already on the wire.
+- `access.LogResponseWriter.Unwrap()` returns the wrapped `http.ResponseWriter` so `http.ResponseController` and
+  middleware that look for optional interfaces can reach it.
+
+### Fixed
+
+- `fault.ErrorHandler` and `fault.Recovery` no longer write a status and an error body after the response has already
+  started: the error is still logged, the converter is skipped, and the response stays as written. A converter that
+  writes the response and returns nil is no longer followed by a second status. `Router.handleError` returns without
+  rendering in the same case. This removes net/http's `superfluous response.WriteHeader call` warning and stops error
+  text from being appended to a partially written body. (#48)
+
+### Changed
+
+- `Context.Response` is now a wrapper around the writer passed to `NewContext` or `ServeHTTP` that tracks whether the
+  response has started. It keeps the optional interfaces of the wrapped writer (`http.Flusher`, `http.Hijacker`,
+  `http.Pusher`, `http.CloseNotifier`, `io.ReaderFrom`, plus `Unwrap`, `io.StringWriter` and `FlushError`), but its
+  dynamic type is private: a concrete-type assertion on `Context.Response` (for example
+  `c.Response.(*httptest.ResponseRecorder)` in handler tests) no longer succeeds. Use `Context.ResponseStarted()` for
+  the started state. (#48)
+
 ## [2.5.1] - 2026-12-17
 
 ### Security
