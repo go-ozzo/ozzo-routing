@@ -7,6 +7,10 @@ Releases before v2.4.1 are described on the [GitHub releases page](https://githu
 
 ## [Unreleased]
 
+### Fixed
+
+- `ReadFormData` now returns a range error when a number overflows its destination field or slice element.
+
 ## [2.6.1] - 2026-12-18
 
 ### Changed
