@@ -7,6 +7,10 @@ Releases before v2.4.1 are described on the [GitHub releases page](https://githu
 
 ## [Unreleased]
 
+### Fixed
+
+- `Route.URL` no longer replaces another route parameter when a value matches its name.
+
 ## [2.6.1] - 2026-12-18
 
 ### Changed

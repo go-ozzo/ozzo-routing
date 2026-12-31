@@ -68,6 +68,14 @@ func TestRouteURL(t *testing.T) {
 	assert.Equal(t, "/admin/users/123/a%2C%3C%3E%3F%23/", r.URL("id", 123, "action", "a,<>?#"))
 }
 
+func TestRouteURLValueMatchingParameterName(t *testing.T) {
+	group := newRouteGroup("", New(), nil)
+	r := group.newRoute("GET", "/projects/<project>/issues/<issue>")
+
+	assert.Equal(t, "/projects/issue/issues/42", r.URL("project", "issue", "issue", 42))
+	assert.Equal(t, "/projects/issue/issues/<issue>", r.URL("project", "issue"))
+}
+
 func newHandler(tag string, buf *bytes.Buffer) Handler {
 	return func(*Context) error {
 		fmt.Fprint(buf, tag)
