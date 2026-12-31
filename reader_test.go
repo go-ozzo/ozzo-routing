@@ -3,6 +3,7 @@ package routing
 import (
 	"bytes"
 	"net/http"
+	"strconv"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -54,6 +55,38 @@ func TestReadForm(t *testing.T) {
 	assert.Equal(t, "fe1", a.E.B1)
 	assert.Equal(t, 0, a.c)
 	assert.Equal(t, []int{100, 200, 300}, a.D)
+}
+
+func TestReadFormDataNumberRange(t *testing.T) {
+	type data struct {
+		Signed   int8
+		Unsigned uint8
+		Float    float32
+		List     []int16
+	}
+
+	for field, values := range map[string][]string{
+		"Signed":   {"128"},
+		"Unsigned": {"256"},
+		"Float":    {"1e40"},
+		"List":     {"1", "-32769"},
+	} {
+		dst := data{Signed: 1, Unsigned: 2, Float: 3, List: []int16{4}}
+		before := dst
+		err := ReadFormData(map[string][]string{field: values}, &dst)
+		assert.ErrorIs(t, err, strconv.ErrRange, field)
+		assert.Equal(t, before, dst, field)
+	}
+
+	var dst data
+	err := ReadFormData(map[string][]string{
+		"Signed":   {"-128"},
+		"Unsigned": {"255"},
+		"Float":    {"1.25"},
+		"List":     {"-32768", "32767"},
+	}, &dst)
+	assert.NoError(t, err)
+	assert.Equal(t, data{Signed: -128, Unsigned: 255, Float: 1.25, List: []int16{-32768, 32767}}, dst)
 }
 
 func TestDefaultDataReader(t *testing.T) {

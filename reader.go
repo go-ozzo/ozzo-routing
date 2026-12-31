@@ -189,7 +189,7 @@ func setFormFieldValue(rv reflect.Value, value string) error {
 		if value == "" {
 			value = "0"
 		}
-		v, err := strconv.ParseInt(value, 10, 64)
+		v, err := strconv.ParseInt(value, 10, rv.Type().Bits())
 		if err == nil {
 			rv.SetInt(v)
 		}
@@ -198,7 +198,7 @@ func setFormFieldValue(rv reflect.Value, value string) error {
 		if value == "" {
 			value = "0"
 		}
-		v, err := strconv.ParseUint(value, 10, 64)
+		v, err := strconv.ParseUint(value, 10, rv.Type().Bits())
 		if err == nil {
 			rv.SetUint(v)
 		}
@@ -207,7 +207,7 @@ func setFormFieldValue(rv reflect.Value, value string) error {
 		if value == "" {
 			value = "0"
 		}
-		v, err := strconv.ParseFloat(value, 64)
+		v, err := strconv.ParseFloat(value, rv.Type().Bits())
 		if err == nil {
 			rv.SetFloat(v)
 		}
